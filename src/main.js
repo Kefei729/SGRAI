@@ -11,6 +11,7 @@ import WallClock from './wall_clock.js'
 import createFloorPlan from './floor_plan.js'
 import addEquipment from './equipment.js'
 import addKitchenStructure from './room.js'
+import { mountSpecialOrderPanel } from './special_order.js'
 
 // Interface da página: canvas da cena 3D, barra superior, legenda da linha de montagem, dicas de controlo e mensagem de carregamento.
 
@@ -61,6 +62,7 @@ app.innerHTML = `
 // References to the canvas and the loading message.
 const canvas = document.querySelector('#scene')
 const loadingMessage = document.querySelector('.loading-message')
+mountSpecialOrderPanel(document.querySelector('.scene-shell'))
 
 // Painel da legenda minimizável; a página abre sempre com ele minimizado.
 
