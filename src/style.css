@@ -503,6 +503,57 @@ a {
   font-size: 9px;
 }
 
+.pizza-ready-notice {
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: min(390px, calc(100vw - 32px));
+  padding: 18px 22px;
+  border: 1px solid rgba(66, 62, 53, 0.13);
+  background: rgba(248, 246, 240, 0.96);
+  box-shadow: 0 18px 60px rgba(42, 37, 28, 0.18);
+  backdrop-filter: blur(14px);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, calc(-50% + 8px));
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.pizza-ready-notice[hidden] {
+  display: none;
+}
+
+.pizza-ready-notice.is-visible {
+  opacity: 1;
+  transform: translate(-50%, -50%);
+}
+
+.pizza-ready-notice__image {
+  width: 58px;
+  height: 58px;
+  flex: 0 0 58px;
+}
+
+.pizza-ready-notice__eyebrow {
+  margin: 0 0 5px;
+  color: #929087;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.pizza-ready-notice__message {
+  margin: 0;
+  color: #3a3832;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 19px;
+  font-weight: 500;
+}
+
 /* Barra inferior com os controlos do rato (deslocar, rodar, zoom). */
 
 /* Bottom bar with the mouse controls (pan, orbit, zoom). */

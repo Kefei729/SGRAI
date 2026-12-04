@@ -13,6 +13,7 @@ import createFloorPlan from './floor_plan.js'
 import addEquipment from './equipment.js'
 import addKitchenStructure from './room.js'
 import { mountSpecialOrderPanel, SPECIAL_ORDER_REQUEST_EVENT } from './special_order.js'
+import { mountPizzaReadyNotice } from './pizza_ready_notice.js'
 
 // Interface da página: canvas da cena 3D, barra superior, legenda da linha de montagem, dicas de controlo e mensagem de carregamento.
 
@@ -64,6 +65,7 @@ app.innerHTML = `
 const canvas = document.querySelector('#scene')
 const loadingMessage = document.querySelector('.loading-message')
 const specialOrderPanel = mountSpecialOrderPanel(document.querySelector('.scene-shell'))
+const pizzaReadyNotice = mountPizzaReadyNotice(document.querySelector('.scene-shell'))
 specialOrderPanel.setEnabled(false)
 
 // Painel da legenda minimizável; a página abre sempre com ele minimizado.
@@ -569,6 +571,7 @@ async function buildKitchen() {
         if (order.special) specialOrderPanel.markPreparing()
       })
       lineController.on('done', (order) => {
+        pizzaReadyNotice.show(order)
         if (order.special) {
           assemblyLine.setCurrentOrderSpecial(false)
           specialOrderPanel.reset()
