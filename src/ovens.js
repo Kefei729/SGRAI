@@ -171,6 +171,12 @@ export function addTunnelOven(group, materials, item, lighting) {
   const beltLength = item.beltEnd - item.beltStart
   const belt = new THREE.Group()
   belt.name = 'oven-belt'
+  group.userData.ovenBelt = {
+    startX: item.beltStart,
+    endX: item.beltEnd,
+    y: item.beltTop,
+    z: item.tunnelZ,
+  }
   belt.position.set((item.beltStart + item.beltEnd) / 2, height, item.tunnelZ)
   group.add(belt)
   addBox(belt, materials.darkSteel, [0, (beltTop - height) / 2, 0], [beltLength, beltTop - height - 0.01, 0.56])

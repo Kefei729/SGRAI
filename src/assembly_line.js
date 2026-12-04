@@ -346,11 +346,11 @@ export default class AssemblyLine extends THREE.Group {
     const [width, height, depth] = item.dimensions
     addSlabCounter(this, materials, item.dimensions, materials[item.materials.top], materials[item.materials.frame], item.frameSpacing)
 
-    // Valores que as animações do Sprint 3 vão precisar (todos em coordenadas locais da linha).
+    // Valores usados pelo controlador dos pedidos (todos em coordenadas locais da linha).
     //   counterY = altura do tampo; beltTop = altura do tapete acima do tampo; pizzaY = altura a que as pizzas assentam no tapete;
     //   platformY = altura a que as massas assentam na plataforma de receção.
 
-    // Values the Sprint 3 animations will need (all in the line's local coordinates).
+    // Values used by the order controller (all in the line's local coordinates).
     //   counterY = counter top height; beltTop = belt height above the counter; pizzaY = height at which pizzas sit on the belt;
     //   platformY = height at which crusts sit on the receiving platform.
     this.materials = materials
@@ -494,17 +494,19 @@ export default class AssemblyLine extends THREE.Group {
   }
 
   // Retira a massa de baixo da pilha do dispensador e passa-a para a linha, mantendo a posição no mundo (sem "saltar").
-  // Devolve a massa (ainda com a escala pequena da pilha: o Sprint 3 deve fazer scale -> 1 durante a queda) ou null se a pilha estiver vazia.
+  // Devolve a massa (ainda à escala reduzida do dispensador) ou null se a pilha estiver vazia.
   // As massas restantes ficam em this.crusts.children e devem descer this.crustSpacing (animar); depois chamar refillCrust().
 
   // Takes the bottom crust off the dispenser stack and moves it into the line, keeping its world position (no "jump").
-  // Returns the crust (still at the stack's small scale: Sprint 3 should tween scale -> 1 while it falls) or null if the stack is empty.
+  // Returns the crust (still at the dispenser's reduced scale) or null if the stack is empty.
   // The remaining crusts stay in this.crusts.children and should move down by this.crustSpacing (animate it); then call refillCrust().
   takeCrust() {
     const crust = this.crusts.children[0]
     if (!crust) return null
     this.updateWorldMatrix(true, true)
     this.attach(crust)
+    this.currentOrderPizza = crust
+    setSpecialPizzaHighlight(crust, this.currentOrderSpecial)
     return crust
   }
 
@@ -578,11 +580,9 @@ export default class AssemblyLine extends THREE.Group {
     if (map) map.offset.x -= distance / (this.beltEndX - this.beltStartX)
   }
 
-  // Chamado uma vez por frame com os segundos decorridos desde o anterior; as animações do Sprint 3 ficam aqui.
-  // (O TWEEN.update() deve ser chamado uma única vez por frame, no ciclo principal, e não aqui.)
+  // Chamado uma vez por frame com os segundos decorridos desde o anterior.
 
-  // Called once per frame with the seconds elapsed since the previous one; the Sprint 3 animations go here.
-  // (TWEEN.update() must be called exactly once per frame, in the main loop, not here.)
+  // Called once per frame with the seconds elapsed since the previous one.
   update(deltaT) {
   }
 }

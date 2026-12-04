@@ -46,6 +46,15 @@ app.innerHTML = `
         <div class="legend-meta"><span>MEASUREMENT</span><b>1 unit = 1 m</b></div>
       </div>
     </aside>
+    <aside class="order-queue" aria-label="Order queue">
+      <div class="order-queue__heading">
+        <h2>ORDER QUEUE</h2>
+        <span id="order-queue-count">0 waiting</span>
+      </div>
+      <p class="order-queue__current" id="order-queue-current" aria-live="polite">No order in preparation</p>
+      <ol class="order-queue__list" id="order-queue-list"></ol>
+      <p class="order-queue__hint"><kbd>P</kbd> Add random order</p>
+    </aside>
     <footer class="control-bar">
       <div class="control-instructions">
         <span class="control-icon">↔</span><span><b>Pan</b> <i>Left drag</i></span>
@@ -67,6 +76,29 @@ const loadingMessage = document.querySelector('.loading-message')
 const specialOrderPanel = mountSpecialOrderPanel(document.querySelector('.scene-shell'))
 const pizzaReadyNotice = mountPizzaReadyNotice(document.querySelector('.scene-shell'))
 specialOrderPanel.setEnabled(false)
+const orderQueueCount = document.querySelector('#order-queue-count')
+const orderQueueCurrent = document.querySelector('#order-queue-current')
+const orderQueueList = document.querySelector('#order-queue-list')
+let activeOrder = null
+let orderQueueMessage = null
+
+function describeOrder(order) {
+  const type = order.special ? 'Special order' : `Order #${order.id}`
+  const toppings = order.ingredients.length ? order.ingredients.join(', ') : 'no toppings'
+  return `${type} · ${order.size} · ${toppings}`
+}
+
+function updateOrderQueue(orders = []) {
+  orderQueueCount.textContent = `${orders.length} waiting`
+  orderQueueCurrent.textContent = activeOrder
+    ? `Preparing: ${describeOrder(activeOrder)}`
+    : orderQueueMessage ?? 'No order in preparation'
+  orderQueueList.replaceChildren(...orders.map((order) => {
+    const item = document.createElement('li')
+    item.textContent = describeOrder(order)
+    return item
+  }))
+}
 
 // Painel da legenda minimizável; a página abre sempre com ele minimizado.
 
@@ -221,6 +253,16 @@ window.addEventListener(SPECIAL_ORDER_REQUEST_EVENT, (event) => {
     return
   }
   lineController.enqueue(new Order({ ingredients, special: true }))
+})
+
+document.addEventListener('keydown', (event) => {
+  if (event.key.toLowerCase() !== 'p' || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
+  const target = event.target
+  if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea, select'))) return
+  if (!lineController) return
+
+  event.preventDefault()
+  lineController.enqueue(Order.random())
 })
 
 // Carrega uma textura de imagem uma vez (em cache) e devolve uma cópia por material com o espaço de cor e a repetição corretos.
@@ -565,17 +607,38 @@ async function buildKitchen() {
     }
 
     if (assemblyLine) {
-      lineController = new LineController(assemblyLine)
+      lineController = new LineController(assemblyLine, scene.userData['tunnel-oven'])
+      lineController.on('enqueued', () => {
+        orderQueueMessage = null
+        updateOrderQueue(lineController.queue)
+      })
       lineController.on('started', (order) => {
+        activeOrder = order
+        orderQueueMessage = null
+        updateOrderQueue(lineController.queue)
         assemblyLine.setCurrentOrderSpecial(order.special)
         if (order.special) specialOrderPanel.markPreparing()
       })
       lineController.on('done', (order) => {
         pizzaReadyNotice.show(order)
+        activeOrder = null
+        updateOrderQueue(lineController.queue)
         if (order.special) {
           assemblyLine.setCurrentOrderSpecial(false)
           specialOrderPanel.reset()
         }
+      })
+      lineController.on('idle', () => {
+        activeOrder = null
+        updateOrderQueue(lineController.queue)
+      })
+      lineController.on('error', (error, order) => {
+        activeOrder = null
+        orderQueueMessage = 'Order failed. Check the browser console.'
+        updateOrderQueue(lineController.queue)
+        assemblyLine.setCurrentOrderSpecial(false)
+        if (order?.special) specialOrderPanel.reset()
+        console.error('Unable to complete an assembly-line order.', error)
       })
     }
 
