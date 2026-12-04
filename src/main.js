@@ -7,11 +7,12 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js'
 import AssemblyLine from './assembly_line.js'
+import LineController, { Order } from './line_controller.js'
 import WallClock from './wall_clock.js'
 import createFloorPlan from './floor_plan.js'
 import addEquipment from './equipment.js'
 import addKitchenStructure from './room.js'
-import { mountSpecialOrderPanel } from './special_order.js'
+import { mountSpecialOrderPanel, SPECIAL_ORDER_REQUEST_EVENT } from './special_order.js'
 
 // Interface da página: canvas da cena 3D, barra superior, legenda da linha de montagem, dicas de controlo e mensagem de carregamento.
 
@@ -62,7 +63,8 @@ app.innerHTML = `
 // References to the canvas and the loading message.
 const canvas = document.querySelector('#scene')
 const loadingMessage = document.querySelector('.loading-message')
-mountSpecialOrderPanel(document.querySelector('.scene-shell'))
+const specialOrderPanel = mountSpecialOrderPanel(document.querySelector('.scene-shell'))
+specialOrderPanel.setEnabled(false)
 
 // Painel da legenda minimizável; a página abre sempre com ele minimizado.
 
@@ -194,9 +196,30 @@ const textureFailureMessages = []
 // Ceiling objects (hidden when the camera is above the ceiling) and wall clocks updated every frame.
 const ceilingGroup = new THREE.Group()
 let assemblyLine = null
+let lineController = null
 let kitchenLayout = null
 const clocks = []
 let wallHeight = 0
+
+window.addEventListener(SPECIAL_ORDER_REQUEST_EVENT, (event) => {
+  const ingredients = event.detail?.ingredients
+  if (!lineController) {
+    console.error('Cannot enqueue the special order: the assembly line is not ready.')
+    specialOrderPanel.reject('The assembly line is not ready')
+    return
+  }
+  if (!Array.isArray(ingredients)) {
+    console.error('Cannot enqueue the special order: its ingredient list is invalid.')
+    specialOrderPanel.reject('The ingredient list is invalid')
+    return
+  }
+  if (lineController.hasSpecialOrder) {
+    console.warn('A special order is already waiting or being prepared.')
+    specialOrderPanel.reject('A special order is already in progress')
+    return
+  }
+  lineController.enqueue(new Order({ ingredients, special: true }))
+})
 
 // Carrega uma textura de imagem uma vez (em cache) e devolve uma cópia por material com o espaço de cor e a repetição corretos.
 
@@ -539,6 +562,20 @@ async function buildKitchen() {
       scene.userData[item.id] = object
     }
 
+    if (assemblyLine) {
+      lineController = new LineController(assemblyLine)
+      lineController.on('started', (order) => {
+        assemblyLine.setCurrentOrderSpecial(order.special)
+        if (order.special) specialOrderPanel.markPreparing()
+      })
+      lineController.on('done', (order) => {
+        if (order.special) {
+          assemblyLine.setCurrentOrderSpecial(false)
+          specialOrderPanel.reset()
+        }
+      })
+    }
+
     // Espera pelos modelos, pelas texturas e pelo HDRI; um ficheiro que falhe não impede a cena de aparecer.
 
     // Waits for the models, textures and HDRI; a file that fails does not stop the scene from appearing.
@@ -640,6 +677,7 @@ function keepTargetInKitchen() {
 // Builds the kitchen, then runs the render loop every frame.
 async function start() {
   await buildKitchen()
+  specialOrderPanel.setEnabled(Boolean(lineController))
   let previousTime = performance.now()
   function render() {
     const currentTime = performance.now()

@@ -34,9 +34,29 @@ export function mountSpecialOrderPanel(sceneShell) {
 
   const selectedIngredients = new Set()
   const status = panel.querySelector('.special-order__status')
+  const ingredientButtons = [...panel.querySelectorAll('.special-order__ingredient')]
+  const submitButton = panel.querySelector('.special-order__submit')
+  let enabled = true
+  let orderPending = false
 
-  panel.querySelectorAll('.special-order__ingredient').forEach((button) => {
+  function updateDisabledState() {
+    ingredientButtons.forEach((button) => {
+      button.disabled = !enabled || orderPending
+    })
+    submitButton.disabled = !enabled || orderPending
+  }
+
+  function setOrderPending() {
+    orderPending = true
+    submitButton.classList.add('is-active')
+    submitButton.setAttribute('aria-pressed', 'true')
+    status.textContent = 'Special order added to queue'
+    updateDisabledState()
+  }
+
+  ingredientButtons.forEach((button) => {
     button.addEventListener('click', () => {
+      if (!enabled || orderPending) return
       const { ingredient } = button.dataset
       const selected = button.getAttribute('aria-pressed') !== 'true'
       button.setAttribute('aria-pressed', String(selected))
@@ -51,11 +71,43 @@ export function mountSpecialOrderPanel(sceneShell) {
     })
   })
 
-  panel.querySelector('.special-order__submit').addEventListener('click', () => {
+  submitButton.addEventListener('click', () => {
+    if (!enabled || orderPending) return
+    setOrderPending()
     window.dispatchEvent(new CustomEvent(SPECIAL_ORDER_REQUEST_EVENT, {
       detail: { ingredients: [...selectedIngredients] },
     }))
   })
 
-  return panel
+  return {
+    element: panel,
+    setEnabled(value) {
+      enabled = value
+      updateDisabledState()
+      if (!orderPending) status.textContent = enabled ? 'Choose your ingredients' : 'Preparing the kitchen'
+    },
+    markPreparing() {
+      if (orderPending) status.textContent = 'Your special pizza is being prepared'
+    },
+    reject(message) {
+      orderPending = false
+      submitButton.classList.remove('is-active')
+      submitButton.setAttribute('aria-pressed', 'false')
+      updateDisabledState()
+      status.textContent = message
+    },
+    reset() {
+      orderPending = false
+      selectedIngredients.clear()
+      ingredientButtons.forEach((button) => {
+        button.disabled = !enabled
+        button.setAttribute('aria-pressed', 'false')
+        button.classList.remove('is-selected')
+      })
+      submitButton.classList.remove('is-active')
+      submitButton.setAttribute('aria-pressed', 'false')
+      updateDisabledState()
+      status.textContent = enabled ? 'Choose your ingredients' : 'Preparing the kitchen'
+    },
+  }
 }

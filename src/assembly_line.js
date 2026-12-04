@@ -23,6 +23,29 @@ export const INGREDIENTS = {
   olive: { material: 'olive', layer: 'pieces', bin: 'pieces', pieceRadius: 0.012, pizzaPieces: 12 },
 }
 
+const specialHighlightGeometry = new THREE.RingGeometry(0.16, 0.18, 48)
+const specialHighlightMaterial = new THREE.MeshBasicMaterial({
+  color: 0x3e6ba5,
+  side: THREE.DoubleSide,
+  transparent: true,
+  opacity: 0.95,
+  depthWrite: false,
+  toneMapped: false,
+})
+
+function setSpecialPizzaHighlight(pizza, visible) {
+  let highlight = pizza.getObjectByName('special-order-highlight')
+  if (!highlight && visible) {
+    highlight = new THREE.Mesh(specialHighlightGeometry, specialHighlightMaterial)
+    highlight.name = 'special-order-highlight'
+    highlight.rotation.x = -Math.PI / 2
+    highlight.position.y = 0.034
+    highlight.renderOrder = 10
+    pizza.add(highlight)
+  }
+  if (highlight) highlight.visible = visible
+}
+
 // Ingrediente desconhecido: tratado como peças soltas com o material do mesmo nome.
 
 // Unknown ingredient: treated as loose pieces using the material of the same name.
@@ -315,6 +338,8 @@ export default class AssemblyLine extends THREE.Group {
   constructor(materials, item) {
     super()
     this.name = item.id
+    this.currentOrderSpecial = false
+    this.currentOrderPizza = null
     this.position.set(...item.position)
     this.rotation.set(...item.rotation)
     this.scale.set(...item.scale)
@@ -496,7 +521,17 @@ export default class AssemblyLine extends THREE.Group {
 
   // Creates a dough-only pizza at normal scale, in the line's local coordinates. `seed` fixes the pieces' positions (use the order id).
   createPizza(position, seed) {
-    return createDough(this, this.materials, position, seed)
+    this.currentOrderPizza = createDough(this, this.materials, position, seed)
+    setSpecialPizzaHighlight(this.currentOrderPizza, this.currentOrderSpecial)
+    return this.currentOrderPizza
+  }
+
+  setCurrentOrderSpecial(special) {
+    this.currentOrderSpecial = Boolean(special)
+    if (this.currentOrderPizza) {
+      setSpecialPizzaHighlight(this.currentOrderPizza, this.currentOrderSpecial)
+      if (!this.currentOrderSpecial) this.currentOrderPizza = null
+    }
   }
 
   // Acrescenta uma camada de ingrediente a uma pizza e devolve o grupo da camada.

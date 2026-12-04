@@ -453,6 +453,10 @@ a {
   background: #3e6ba5;
 }
 
+.special-order__ingredient:disabled {
+  cursor: default;
+}
+
 .special-order__submit {
   display: flex;
   align-items: center;
@@ -471,6 +475,20 @@ a {
 
 .special-order__submit:hover {
   background: #a83e2b;
+}
+
+.special-order__submit.is-active {
+  background: #3e6ba5;
+  box-shadow: 0 0 0 3px rgba(62, 107, 165, 0.18);
+}
+
+.special-order__submit.is-active:hover {
+  background: #315783;
+}
+
+.special-order__submit:disabled {
+  opacity: 1;
+  cursor: default;
 }
 
 .special-order__submit span {
