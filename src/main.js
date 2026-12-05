@@ -14,6 +14,7 @@ import addEquipment from './equipment.js'
 import addKitchenStructure from './room.js'
 import { mountSpecialOrderPanel, SPECIAL_ORDER_REQUEST_EVENT } from './special_order.js'
 import { mountPizzaReadyNotice } from './pizza_ready_notice.js'
+import { OvenEffects } from './oven_effect.js'
 
 // Interface da página: canvas da cena 3D, barra superior, legenda da linha de montagem, dicas de controlo e mensagem de carregamento.
 
@@ -231,6 +232,7 @@ const textureFailureMessages = []
 const ceilingGroup = new THREE.Group()
 let assemblyLine = null
 let lineController = null
+let ovenEffects = null
 let kitchenLayout = null
 const clocks = []
 let wallHeight = 0
@@ -606,8 +608,13 @@ async function buildKitchen() {
       scene.userData[item.id] = object
     }
 
+    const tunnelOven = scene.userData['tunnel-oven']
+    if (tunnelOven && tunnelOven.userData?.tunnel) {
+      ovenEffects = new OvenEffects(tunnelOven)
+    }
+
     if (assemblyLine) {
-      lineController = new LineController(assemblyLine, scene.userData['tunnel-oven'])
+      lineController = new LineController(assemblyLine, tunnelOven, ovenEffects)
       lineController.on('enqueued', () => {
         orderQueueMessage = null
         updateOrderQueue(lineController.queue)
@@ -753,6 +760,7 @@ async function start() {
     keepTargetInKitchen()
     for (const clock of clocks) clock.update()
     assemblyLine?.update(deltaT)
+    ovenEffects?.update(deltaT)
 
     // Esconde o teto quando se olha de cima, para a vista em corte ficar legível.
 

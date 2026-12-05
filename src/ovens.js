@@ -112,7 +112,6 @@ export function addTunnelOven(group, materials, item, lighting) {
   const base = materials[item.materials.base]
   const brick = materials[item.materials.brick]
   const trim = materials[item.materials.trim]
-
   // Base de betão: laje superior, fundo, laterais e traseira.
 
   // Concrete plinth: top slab, floor, sides and back.
@@ -148,6 +147,7 @@ export function addTunnelOven(group, materials, item, lighting) {
   // Arched mouths at both ends (soot, embers, copper trim and fire light), aligned with the belt.
   const beltTop = item.beltTop
   const archWidth = item.archWidth
+  const fires = []    
   for (const side of [-1, 1]) {
     const x = side * (body.length / 2 + 0.011)
     const turn = [0, side * Math.PI / 2, 0]
@@ -163,8 +163,18 @@ export function addTunnelOven(group, materials, item, lighting) {
     const fire = new THREE.PointLight(lighting.ovenFire.color, lighting.ovenFire.intensity, lighting.ovenFire.distance, lighting.ovenFire.decay)
     fire.position.set(0, beltTop + 0.15, 0.25)
     mouth.add(fire)
+    fires.push(fire)     
   }
-
+  group.userData.tunnel = {                         
+    fires,                                           // effect for fire at entry and exit place
+    entryX: -body.length / 2,
+    exitX: body.length / 2,
+    beltY: item.beltTop,
+    z: item.tunnelZ,
+    beltStartX: item.beltStart,
+    beltEndX: item.beltEnd,
+    archWidth,
+  }
   // Tapete de malha que leva as pizzas através do forno até um tabuleiro de saída com batente.
 
   // Mesh belt carrying pizzas through the oven onto an exit tray with a stop.

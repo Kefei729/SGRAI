@@ -2,9 +2,9 @@
 // Assembly-line controller: FIFO order queue and order animations.
 import * as THREE from 'three'
 import { INGREDIENTS } from './assembly_line.js'
+import { OvenEffects, prepareBaking } from './oven_effect.js'
 
 // Tamanhos possíveis de pizza (ajustar aos que o projeto realmente tem).
-
 // Possible pizza sizes (adjust to the ones the project actually has).
 export const SIZES = ['small', 'medium', 'large']
 
@@ -76,6 +76,9 @@ function animateArm(line, arm, pose, duration) {
 }
 
 function disposePizza(pizza) {
+  // Limpa também recursos específicos da cozedura, se existirem
+  // Also clean up baking-specific resources if any
+  pizza.userData?.bakingHandle?.dispose?.()
   pizza.traverse((object) => {
     if (object.isMesh && object.name !== 'special-order-highlight') object.geometry?.dispose()
   })
@@ -83,7 +86,6 @@ function disposePizza(pizza) {
 }
 
 // Pedido. `id` é um número para pedidos normais e null para o pedido especial (o PDF só exige ID nos normais).
-
 // Order. `id` is a number for regular orders and null for the special order (the brief only requires an ID for regular ones).
 let nextId = 1
 export class Order {
@@ -95,7 +97,6 @@ export class Order {
   }
 
   // Pedido aleatório (tecla "p"): tamanho e ingredientes escolhidos ao acaso.
-
   // Random order (the "p" key): size and ingredients picked at random.
   static random() {
     const names = Object.keys(INGREDIENTS)
@@ -117,17 +118,21 @@ export class Order {
 //   'done'     (order)  the pizza left the oven: show the notice (US12) and reset the special-order GUI (US10) here
 //   'idle'     ()       the queue became empty and the animation stopped
 export default class LineController {
-  constructor(line, oven) {
+  constructor(line, oven, ovenEffects = null) {
     const ovenBelt = oven?.userData?.ovenBelt
     if (!ovenBelt) throw new Error('The tunnel oven must expose its belt path.')
 
     this.line = line
     this.oven = oven
+    this.ovenEffects = ovenEffects
+    // Efeitos visuais e partículas do forno
+    // Tunnel oven particles and visual effects
+
     this.ovenEntry = line.worldToLocal(
       oven.localToWorld(new THREE.Vector3(ovenBelt.startX, ovenBelt.y, ovenBelt.z)).clone(),
     )
     this.ovenExit = line.worldToLocal(
-      oven.localToWorld(new THREE.Vector3(ovenBelt.endX - 0.25, ovenBelt.y, ovenBelt.z)).clone(),
+      oven.localToWorld(new THREE.Vector3(ovenBelt.endX - 0.20, ovenBelt.y, ovenBelt.z)).clone(),
     )
     this.queue = []
     this.running = false
@@ -146,10 +151,16 @@ export default class LineController {
     return this
   }
 
-  // Põe um pedido no fim da fila (FIFO). Se a linha estiver parada, arranca.
+  // Atualização dos efeitos por frame (chamado pelo loop principal)
+  // Per-frame effects update (invoked by the render loop)
+  update(dt) {
+    this.ovenEffects?.update(dt)
+  }
 
+  // Põe um pedido no fim da fila (FIFO). Se a linha estiver parada, arranca.
   // Puts an order at the end of the queue (FIFO). If the line is idle, it starts.
   enqueue(order) {
+    if (order.ingredients.length === 0) return null
     this.queue.push(order)
     this.#emit('enqueued', order)
     if (!this.running) this.#run()
@@ -190,6 +201,7 @@ export default class LineController {
       disposePizza(this.pizza)
       this.pizza = null
     }
+    this.ovenEffects?.setBaking(false)
     this.line.setCurrentOrderSpecial(false)
     for (const arm of this.line.arms) this.line.applyPose(arm, arm.home)
     while (this.line.crusts.children.length < this.crustCapacity) this.line.refillCrust()
@@ -289,11 +301,30 @@ export default class LineController {
   }
 
   async #bake() {
-    await animatePosition(this.pizza, {
-      x: this.ovenExit.x,
-      y: this.ovenExit.y,
-      z: this.ovenExit.z,
-    }, 5000)
+    // 1. Explosão de faíscas na entrada (-1) e início da cozedura
+    // 1. Spark burst at entry (-1) and activate baking mode
+    this.ovenEffects?.burst(-1, 35)
+    this.ovenEffects?.setBaking(true)
+
+    // 2. Prepara escurecimento dos materiais da pizza
+    // 2. Prepare materials for progressive crust/topping browning
+    const bakingHandle = prepareBaking(this.pizza)
+    this.pizza.userData.bakingHandle = bakingHandle
+
+    const bakeDuration = 5000
+    const startPos = this.pizza.position.clone()
+    const targetPos = new THREE.Vector3(this.ovenExit.x, this.ovenExit.y, this.ovenExit.z)
+
+    await animate(bakeDuration, (progress) => {
+      this.pizza.position.lerpVectors(startPos, targetPos, progress)
+      bakingHandle.setProgress(progress)
+    }, linear)
+
+    // 3. Parar cozedura contínua e explosão de faíscas na saída (+1)
+    // 3. Stop continuous embers and emit spark burst at exit (+1)
+    this.ovenEffects?.setBaking(false)
+    this.ovenEffects?.burst(1, 35)
+
     this.lastPizza = this.pizza
     this.pizza = null
   }

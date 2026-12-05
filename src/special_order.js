@@ -39,13 +39,17 @@ export function mountSpecialOrderPanel(sceneShell) {
   let enabled = true
   let orderPending = false
 
+  // Update control states / Atualiza o estado dos controles
   function updateDisabledState() {
     ingredientButtons.forEach((button) => {
       button.disabled = !enabled || orderPending
     })
-    submitButton.disabled = !enabled || orderPending
+    // Disable submit button if pending, disabled, or no ingredients selected
+    // Desabilita o botão de envio se estiver pendente, desativado ou sem ingredientes selecionados
+    submitButton.disabled = !enabled || orderPending || selectedIngredients.size === 0
   }
 
+  // Set order pending visual and state / Define o estado pendente visual do pedido
   function setOrderPending() {
     orderPending = true
     submitButton.classList.add('is-active')
@@ -54,6 +58,7 @@ export function mountSpecialOrderPanel(sceneShell) {
     updateDisabledState()
   }
 
+  // Handle ingredient toggle / Gerencia a seleção de ingredientes
   ingredientButtons.forEach((button) => {
     button.addEventListener('click', () => {
       if (!enabled || orderPending) return
@@ -68,26 +73,43 @@ export function mountSpecialOrderPanel(sceneShell) {
       status.textContent = selectedIngredients.size
         ? `${selectedIngredients.size} ingredient${selectedIngredients.size === 1 ? '' : 's'} selected`
         : 'Choose your ingredients'
+
+      updateDisabledState()
     })
   })
 
+  // Submit order event listener / Ouvinte de envio do pedido
   submitButton.addEventListener('click', () => {
     if (!enabled || orderPending) return
+    if (selectedIngredients.size === 0) {
+      status.textContent = 'Select at least one ingredient'
+      return
+    }
+
     setOrderPending()
     window.dispatchEvent(new CustomEvent(SPECIAL_ORDER_REQUEST_EVENT, {
-      detail: { ingredients: [...selectedIngredients] },
+      detail: { 
+        ingredients: [...selectedIngredients] 
+      },
     }))
   })
+
+  // Initial state check / Checagem inicial de estado
+  updateDisabledState()
 
   return {
     element: panel,
     setEnabled(value) {
       enabled = value
       updateDisabledState()
-      if (!orderPending) status.textContent = enabled ? 'Choose your ingredients' : 'Preparing the kitchen'
+      if (!orderPending) {
+        status.textContent = enabled ? 'Choose your ingredients' : 'Preparing the kitchen'
+      }
     },
     markPreparing() {
-      if (orderPending) status.textContent = 'Your special pizza is being prepared'
+      if (orderPending) {
+        status.textContent = 'Your special pizza is being prepared'
+      }
     },
     reject(message) {
       orderPending = false

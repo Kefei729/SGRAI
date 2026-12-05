@@ -2716,21 +2716,6 @@
       "scale": 1
     },
     {
-      "model": "pizzas",
-      "position": [
-        5.45,
-        1.09,
-        -3.6
-      ],
-      "rotation": [
-        0,
-        1.3,
-        0
-      ],
-      "scale": 1,
-      "node": "Pizza_17"
-    },
-    {
       "model": "pizzaBox",
       "position": [
         -3.2,
