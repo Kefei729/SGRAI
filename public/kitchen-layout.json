@@ -436,8 +436,8 @@
       "doubleSided": true
     },
     "sauce": {
-      "color": "#a72a19",
-      "roughness": 0.8,
+      "color": "#ff2200",
+      "roughness": 0.60,
       "metalness": 0,
       "tileSize": [
         0.25,
@@ -449,14 +449,16 @@
         "normal": "./public/textures/white_plaster_02/white_plaster_02_nor_gl_1k.jpg"
       },
       "normalScale": [
-        0.4,
-        0.4
+        0.15,
+        0.15
       ]
     },
     "cheese": {
       "color": "#f2da8e",
-      "roughness": 0.72,
+      "roughness": 0.55,
       "metalness": 0,
+      "clearcoat": 0.5,
+      "clearcoatRoughness": 0.3,
       "tileSize": [
         0.25,
         0.25
@@ -467,27 +469,31 @@
         "normal": "./public/textures/white_plaster_02/white_plaster_02_nor_gl_1k.jpg"
       },
       "normalScale": [
-        0.8,
-        0.8
+        1,
+        1
       ]
     },
     "pepperoni": {
       "color": "#8d2a1d",
-      "roughness": 0.8,
+      "roughness": 0.75,
       "metalness": 0,
       "tileSize": [
-        0.2,
-        0.2
+        0.1,
+        0.1
       ],
       "maps": {
         "color": "./public/textures/white_plaster_02/white_plaster_02_diff_1k.jpg",
-        "roughness": "./public/textures/white_plaster_02/white_plaster_02_rough_1k.jpg",
-        "normal": "./public/textures/white_plaster_02/white_plaster_02_nor_gl_1k.jpg"
-      }
+        "roughness": "./public/textures/rubber_tiles/rubber_tiles_rough_1k.jpg",
+        "normal": "./public/textures/rubber_tiles/rubber_tiles_nor_gl_1k.jpg"
+      },
+      "normalScale": [
+        0.9,
+        0.9
+      ]
     },
     "basil": {
       "color": "#3d7a2b",
-      "roughness": 0.78,
+      "roughness": 0.7,
       "metalness": 0,
       "tileSize": [
         0.2,
@@ -497,35 +503,47 @@
         "color": "./public/textures/white_plaster_02/white_plaster_02_diff_1k.jpg",
         "roughness": "./public/textures/white_plaster_02/white_plaster_02_rough_1k.jpg",
         "normal": "./public/textures/white_plaster_02/white_plaster_02_nor_gl_1k.jpg"
-      }
+      },
+      "normalScale": [
+        0.3,
+        0.3
+      ]
     },
     "mushroom": {
       "color": "#cdb79e",
-      "roughness": 0.82,
+      "roughness": 0.85,
       "metalness": 0,
       "tileSize": [
-        0.2,
-        0.2
+        0.09,
+        0.09
       ],
       "maps": {
         "color": "./public/textures/white_plaster_02/white_plaster_02_diff_1k.jpg",
-        "roughness": "./public/textures/white_plaster_02/white_plaster_02_rough_1k.jpg",
-        "normal": "./public/textures/white_plaster_02/white_plaster_02_nor_gl_1k.jpg"
-      }
+        "roughness": "./public/textures/bark_brown_02/bark_brown_02_rough_1k.jpg",
+        "normal": "./public/textures/bark_brown_02/bark_brown_02_nor_gl_1k.jpg"
+      },
+      "normalScale": [
+        1,
+        1
+      ]
     },
     "olive": {
       "color": "#2d2a24",
-      "roughness": 0.55,
+      "roughness": 0.35,
       "metalness": 0,
       "tileSize": [
-        0.2,
-        0.2
+        0.05,
+        0.05
       ],
       "maps": {
         "color": "./public/textures/white_plaster_02/white_plaster_02_diff_1k.jpg",
-        "roughness": "./public/textures/white_plaster_02/white_plaster_02_rough_1k.jpg",
-        "normal": "./public/textures/white_plaster_02/white_plaster_02_nor_gl_1k.jpg"
-      }
+        "roughness": "./public/textures/rubber_tiles/rubber_tiles_rough_1k.jpg",
+        "normal": "./public/textures/rubber_tiles/rubber_tiles_nor_gl_1k.jpg"
+      },
+      "normalScale": [
+        0.5,
+        0.5
+      ]
     },
     "embers": {
       "color": "#ff7a2a",
@@ -637,6 +655,7 @@
           "reach": 0.78,
           "tipHeight": 0.26,
           "yaw": -0.06,
+          "tool": "gripper",
           "ingredientBin": {
             "x": 0.445,
             "z": -0.52
@@ -650,6 +669,7 @@
           "reach": 0.74,
           "tipHeight": 0.28,
           "yaw": -0.04,
+          "tool": "gripper",
           "ingredientBin": {
             "x": 1.795,
             "z": -0.52
@@ -663,6 +683,7 @@
           "reach": 0.72,
           "tipHeight": 0.31,
           "yaw": 0.07,
+          "tool": "gripper",
           "ingredientBin": {
             "x": 3.145,
             "z": -0.52
@@ -676,6 +697,7 @@
           "reach": 0.72,
           "tipHeight": 0.32,
           "yaw": 0.1,
+          "tool": "gripper",
           "ingredientBin": {
             "x": 4.495,
             "z": -0.52

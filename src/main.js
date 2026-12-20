@@ -12,7 +12,7 @@ import WallClock from './wall_clock.js'
 import createFloorPlan from './floor_plan.js'
 import addEquipment from './equipment.js'
 import addKitchenStructure from './room.js'
-import { mountSpecialOrderPanel, SPECIAL_ORDER_REQUEST_EVENT } from './special_order.js'
+import { mountSpecialOrderPanel, SPECIAL_ORDER_REQUEST_EVENT, INGREDIENT_LABELS } from './special_order.js'
 import { mountPizzaReadyNotice } from './pizza_ready_notice.js'
 import { OvenEffects } from './oven_effect.js'
 
@@ -23,6 +23,7 @@ const app = document.querySelector('#app')
 app.innerHTML = `
   <main class="scene-shell">
     <canvas id="scene" aria-label="Interactive 3D view of the LaPrizza kitchen"></canvas>
+    <div class="hover-tooltip" id="hover-tooltip" role="tooltip" hidden></div>
     <header class="topbar">
       <div class="brand-menu">
         <button class="brand" id="brand-toggle" type="button" aria-label="Open or close the menu" aria-haspopup="menu" aria-expanded="false" aria-controls="brand-menu-list"><span class="brand-mark">L</span><span>LaPrizza <small>OPERATIONS</small></span></button>
@@ -48,13 +49,17 @@ app.innerHTML = `
       </div>
     </aside>
     <aside class="order-queue" aria-label="Order queue">
-      <div class="order-queue__heading">
+      <button class="order-queue__heading" id="order-queue-toggle" type="button" aria-expanded="true" aria-controls="order-queue-body">
         <h2>ORDER QUEUE</h2>
         <span id="order-queue-count">0 waiting</span>
+        <i class="legend-toggle-icon" aria-hidden="true"></i>
+        <b class="visually-hidden">Minimize or expand the order queue panel</b>
+      </button>
+      <div class="order-queue__body" id="order-queue-body">
+        <p class="order-queue__current" id="order-queue-current" aria-live="polite">No order in preparation</p>
+        <ol class="order-queue__list" id="order-queue-list"></ol>
+        <p class="order-queue__hint">Press key <kbd>P</kbd> to add random order.</p>
       </div>
-      <p class="order-queue__current" id="order-queue-current" aria-live="polite">No order in preparation</p>
-      <ol class="order-queue__list" id="order-queue-list"></ol>
-      <p class="order-queue__hint"><kbd>P</kbd> Add random order</p>
     </aside>
     <footer class="control-bar">
       <div class="control-instructions">
@@ -73,6 +78,7 @@ app.innerHTML = `
 
 // References to the canvas and the loading message.
 const canvas = document.querySelector('#scene')
+const hoverTooltip = document.querySelector('#hover-tooltip')
 const loadingMessage = document.querySelector('.loading-message')
 const specialOrderPanel = mountSpecialOrderPanel(document.querySelector('.scene-shell'))
 const pizzaReadyNotice = mountPizzaReadyNotice(document.querySelector('.scene-shell'))
@@ -85,7 +91,9 @@ let orderQueueMessage = null
 
 function describeOrder(order) {
   const type = order.special ? 'Special order' : `Order #${order.id}`
-  const toppings = order.ingredients.length ? order.ingredients.join(', ') : 'no toppings'
+  const toppings = order.ingredients.length
+    ? order.ingredients.map((ingredient) => INGREDIENT_LABELS[ingredient] ?? ingredient).join(', ')
+    : 'no toppings'
   return `${type} · ${order.size} · ${toppings}`
 }
 
@@ -94,6 +102,7 @@ function updateOrderQueue(orders = []) {
   orderQueueCurrent.textContent = activeOrder
     ? `Preparing: ${describeOrder(activeOrder)}`
     : orderQueueMessage ?? 'No order in preparation'
+  orderQueueCurrent.classList.toggle('order-queue__current--active', Boolean(activeOrder))
   orderQueueList.replaceChildren(...orders.map((order) => {
     const item = document.createElement('li')
     item.textContent = describeOrder(order)
@@ -122,6 +131,21 @@ setLegendCollapsed(true)
 // Toggles the panel on click.
 legendToggle.addEventListener('click', () => {
   setLegendCollapsed(!legend.classList.contains('legend--collapsed'))
+})
+
+// Painel da fila de pedidos, também minimizável; começa expandido.
+
+// Order-queue panel, also collapsible; starts expanded.
+const orderQueuePanel = document.querySelector('.order-queue')
+const orderQueueToggle = document.querySelector('#order-queue-toggle')
+const orderQueueBody = document.querySelector('#order-queue-body')
+function setOrderQueueCollapsed(collapsed) {
+  orderQueuePanel.classList.toggle('order-queue--collapsed', collapsed)
+  orderQueueToggle.setAttribute('aria-expanded', String(!collapsed))
+  orderQueueBody.hidden = collapsed
+}
+orderQueueToggle.addEventListener('click', () => {
+  setOrderQueueCollapsed(!orderQueuePanel.classList.contains('order-queue--collapsed'))
 })
 
 // Menu do logótipo: o logótipo abre-o ou fecha-o; escolher uma opção, clicar fora ou carregar em Escape fecha-o.
@@ -233,12 +257,49 @@ const ceilingGroup = new THREE.Group()
 let assemblyLine = null
 let lineController = null
 let ovenEffects = null
+
+// Hover tooltip over the topping robots and their ingredient bins: raycasts on pointer move
+// and shows the ingredient's display name next to the cursor.
+const hoverRaycaster = new THREE.Raycaster()
+const hoverPointer = new THREE.Vector2()
+let hoverTargets = []
+
+function ingredientAt(object) {
+  for (let node = object; node; node = node.parent) {
+    if (node.userData.ingredient) return node.userData.ingredient
+  }
+  return null
+}
+
+canvas.addEventListener('pointermove', (event) => {
+  if (!hoverTargets.length) return
+  const rect = canvas.getBoundingClientRect()
+  hoverPointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
+  hoverPointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
+  hoverRaycaster.setFromCamera(hoverPointer, camera)
+  const hit = hoverRaycaster.intersectObjects(hoverTargets, true)[0]
+  const ingredient = hit ? ingredientAt(hit.object) : null
+  if (!ingredient) {
+    hoverTooltip.hidden = true
+    return
+  }
+  hoverTooltip.hidden = false
+  hoverTooltip.textContent = INGREDIENT_LABELS[ingredient] ?? ingredient
+  const shellRect = canvas.parentElement.getBoundingClientRect()
+  hoverTooltip.style.left = `${event.clientX - shellRect.left}px`
+  hoverTooltip.style.top = `${event.clientY - shellRect.top}px`
+})
+
+canvas.addEventListener('pointerleave', () => {
+  hoverTooltip.hidden = true
+})
 let kitchenLayout = null
 const clocks = []
 let wallHeight = 0
 
 window.addEventListener(SPECIAL_ORDER_REQUEST_EVENT, (event) => {
   const ingredients = event.detail?.ingredients
+  const size = event.detail?.size
   if (!lineController) {
     console.error('Cannot enqueue the special order: the assembly line is not ready.')
     specialOrderPanel.reject('The assembly line is not ready')
@@ -254,7 +315,7 @@ window.addEventListener(SPECIAL_ORDER_REQUEST_EVENT, (event) => {
     specialOrderPanel.reject('A special order is already in progress')
     return
   }
-  lineController.enqueue(new Order({ ingredients, special: true }))
+  lineController.enqueue(new Order({ ingredients, size, special: true }))
 })
 
 document.addEventListener('keydown', (event) => {
@@ -298,7 +359,7 @@ function loadImageTexture(url, colorMap) {
 
 // Creates a PBR material from a JSON definition (maps are added later, once loaded).
 function createMaterial(definition) {
-  return new THREE.MeshStandardMaterial({
+  const options = {
     color: definition.color,
     roughness: definition.roughness,
     metalness: definition.metalness,
@@ -309,6 +370,14 @@ function createMaterial(definition) {
     opacity: definition.opacity ?? 1,
     depthWrite: !(definition.transparent ?? false),
     side: definition.side === 'back' ? THREE.BackSide : definition.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
+  }
+
+  // `clearcoat` (e.g. melted cheese sheen) needs MeshPhysicalMaterial; every other material stays a plain MeshStandardMaterial.
+  if (definition.clearcoat === undefined) return new THREE.MeshStandardMaterial(options)
+  return new THREE.MeshPhysicalMaterial({
+    ...options,
+    clearcoat: definition.clearcoat,
+    clearcoatRoughness: definition.clearcoatRoughness ?? 0.3,
   })
 }
 
@@ -614,6 +683,7 @@ async function buildKitchen() {
     }
 
     if (assemblyLine) {
+      hoverTargets = [...assemblyLine.arms.map((entry) => entry.arm), ...assemblyLine.bins]
       lineController = new LineController(assemblyLine, tunnelOven, ovenEffects)
       lineController.on('enqueued', () => {
         orderQueueMessage = null
@@ -718,6 +788,7 @@ function setPlanVisible(visible) {
   if (floorPlan) floorPlan.hidden = !visible
   sceneShell.classList.toggle('scene-shell--plan', visible)
   canvas.style.visibility = visible ? 'hidden' : ''
+  if (visible) hoverTooltip.hidden = true
   document.querySelector('.control-instructions').hidden = visible
   togglePlanButton.textContent = visible ? 'View 3D' : 'View 2D'
 }
@@ -745,6 +816,28 @@ function keepTargetInKitchen() {
   }
 }
 
+// O OrbitControls só limita a distância da câmara ao alvo, não a proximidade de paredes: com o alvo junto a um
+// limite e a câmara orientada para esse lado, a câmara pode acabar dentro/atrás de uma parede, cortada pelo
+// near plane (aparece uma zona cinzenta, a cor de fundo da cena). Por isso mantemos também a posição X/Z da
+// câmara dentro da mesma área útil usada para o alvo (eixo Y fica de fora: a câmara costuma estar bem mais
+// alta do que o alvo). Desloca o alvo pela mesma diferença para não alterar o ângulo/zoom atual.
+
+// OrbitControls only limits the camera's distance to its target, not its proximity to walls: with the target
+// near a boundary and the camera aimed that way, the camera can end up inside/behind a wall, clipped by the
+// near plane (shows up as a grey patch, the scene's background colour). So we also keep the camera's X/Z
+// position within the same usable area used for the target (the Y axis is left out: the camera usually sits
+// much higher than the target). The target is shifted by the same amount so the current angle/zoom don't change.
+function keepCameraOutOfWalls() {
+  const x = THREE.MathUtils.clamp(camera.position.x, panMin.x, panMax.x)
+  const z = THREE.MathUtils.clamp(camera.position.z, panMin.z, panMax.z)
+  if (x !== camera.position.x || z !== camera.position.z) {
+    controls.target.x += x - camera.position.x
+    controls.target.z += z - camera.position.z
+    camera.position.x = x
+    camera.position.z = z
+  }
+}
+
 // Constrói a cozinha e depois corre o ciclo de desenho em cada frame.
 
 // Builds the kitchen, then runs the render loop every frame.
@@ -757,6 +850,7 @@ async function start() {
     const deltaT = (currentTime - previousTime) / 1000
     previousTime = currentTime
     controls.update()
+    keepCameraOutOfWalls()
     keepTargetInKitchen()
     for (const clock of clocks) clock.update()
     assemblyLine?.update(deltaT)

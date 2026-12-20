@@ -19,9 +19,10 @@ The application simulates a complete, synchronized pizza production cycle:
 ### 3. Interaction & Peculiarities
 #### 3.1 Interaction & Controls
 | Control | Input | Action |
+|---|---|---|
 | **Pan / Orbit / Zoom** | `Left-drag` / `Right-drag` / `Wheel` | Smooth camera navigation; orbit and pan are clamped within room bounds. |
 | **Random Order** | Key `<P>` | Enqueues a randomized order into the FIFO assembly pipeline. |
-| **Custom Order** | *Special Order!* Panel | Interactive ingredient picker; locks UI on submit and highlights pizza with a blue ring. |
+| **Custom Order** | *Special Order!* Panel | Interactive ingredients and pizza size picker; locks UI on submit and highlights pizza with a blue ring. |
 | **2D Floor Plan** | Brand Menu → *View 2D* | Toggles between the real-time 3D canvas and an SVG top-down schematic. |
 | **Reset View** | Brand Menu → *Reset view* | Returns camera and target to the default architectural framing. |
 | **URL View State** | URL `#view=...` | Parses camera coordinates and target from URL hash for shareable viewpoints. |
@@ -33,3 +34,5 @@ The application simulates a complete, synchronized pizza production cycle:
    3) **Stopping Alignment:** Exit offset is calibrated (`ovenBelt.endX - 0.50`) to prevent physical clipping against the tray stop.
 3) **Adaptive Ceiling Culling:** The ceiling and lights automatically toggle visibility based on camera height ($y < \text{wallHeight}$), ensuring seamless cut-away overviews from above.
 4) **Resilient Fallback:** Automatically degrades to an interactive SVG floor plan if WebGL initialization fails.
+
+**Members:** 1980377 António Pina, 1260183 Kefei Tian, 1260185 Kinga Lebuda

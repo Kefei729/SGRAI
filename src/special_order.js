@@ -9,6 +9,11 @@ const INGREDIENTS = [
   { id: 'basil', label: 'Basil' },
 ]
 
+const SIZES = ['small', 'medium', 'large']
+const DEFAULT_SIZE = 'small'
+
+export const INGREDIENT_LABELS = Object.fromEntries(INGREDIENTS.map(({ id, label }) => [id, label]))
+
 export function mountSpecialOrderPanel(sceneShell) {
   const panel = document.createElement('aside')
   panel.className = 'special-order'
@@ -16,6 +21,17 @@ export function mountSpecialOrderPanel(sceneShell) {
   panel.innerHTML = `
     <p class="special-order__eyebrow">CUSTOM PIZZA</p>
     <h2 class="special-order__title" id="special-order-title">Build your pizza</h2>
+    <div class="special-order__sizes" role="radiogroup" aria-label="Pizza size">
+      ${SIZES.map((size) => `
+        <button
+          class="special-order__size${size === DEFAULT_SIZE ? ' is-selected' : ''}"
+          type="button"
+          role="radio"
+          data-size="${size}"
+          aria-checked="${size === DEFAULT_SIZE}"
+        >${size[0].toUpperCase()}${size.slice(1)}</button>
+      `).join('')}
+    </div>
     <div class="special-order__ingredients" role="group" aria-label="Pizza ingredients">
       ${INGREDIENTS.map(({ id, label }) => `
         <button class="special-order__ingredient" type="button" data-ingredient="${id}" aria-pressed="false">
@@ -33,8 +49,10 @@ export function mountSpecialOrderPanel(sceneShell) {
   sceneShell.append(panel)
 
   const selectedIngredients = new Set()
+  let selectedSize = DEFAULT_SIZE
   const status = panel.querySelector('.special-order__status')
   const ingredientButtons = [...panel.querySelectorAll('.special-order__ingredient')]
+  const sizeButtons = [...panel.querySelectorAll('.special-order__size')]
   const submitButton = panel.querySelector('.special-order__submit')
   let enabled = true
   let orderPending = false
@@ -44,10 +62,26 @@ export function mountSpecialOrderPanel(sceneShell) {
     ingredientButtons.forEach((button) => {
       button.disabled = !enabled || orderPending
     })
+    sizeButtons.forEach((button) => {
+      button.disabled = !enabled || orderPending
+    })
     // Disable submit button if pending, disabled, or no ingredients selected
     // Desabilita o botão de envio se estiver pendente, desativado ou sem ingredientes selecionados
     submitButton.disabled = !enabled || orderPending || selectedIngredients.size === 0
   }
+
+  // Handle size selection (single choice) / Gerencia a escolha do tamanho (escolha única)
+  sizeButtons.forEach((button) => {
+    button.addEventListener('click', () => {
+      if (!enabled || orderPending) return
+      selectedSize = button.dataset.size
+      sizeButtons.forEach((candidate) => {
+        const isSelected = candidate === button
+        candidate.setAttribute('aria-checked', String(isSelected))
+        candidate.classList.toggle('is-selected', isSelected)
+      })
+    })
+  })
 
   // Set order pending visual and state / Define o estado pendente visual do pedido
   function setOrderPending() {
@@ -88,8 +122,9 @@ export function mountSpecialOrderPanel(sceneShell) {
 
     setOrderPending()
     window.dispatchEvent(new CustomEvent(SPECIAL_ORDER_REQUEST_EVENT, {
-      detail: { 
-        ingredients: [...selectedIngredients] 
+      detail: {
+        ingredients: [...selectedIngredients],
+        size: selectedSize,
       },
     }))
   })
@@ -121,10 +156,17 @@ export function mountSpecialOrderPanel(sceneShell) {
     reset() {
       orderPending = false
       selectedIngredients.clear()
+      selectedSize = DEFAULT_SIZE
       ingredientButtons.forEach((button) => {
         button.disabled = !enabled
         button.setAttribute('aria-pressed', 'false')
         button.classList.remove('is-selected')
+      })
+      sizeButtons.forEach((button) => {
+        button.disabled = !enabled
+        const isDefault = button.dataset.size === DEFAULT_SIZE
+        button.setAttribute('aria-checked', String(isDefault))
+        button.classList.toggle('is-selected', isDefault)
       })
       submitButton.classList.remove('is-active')
       submitButton.setAttribute('aria-pressed', 'false')

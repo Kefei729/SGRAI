@@ -153,8 +153,10 @@ export function addPizzaLayer(pizza, materials, name) {
     for (let index = 0; index < info.pizzaPieces; index++) {
       const angle = random() * Math.PI * 2
       const radius = 0.02 + random() * 0.09
-      const pieceRadius = info.pieceRadius * 0.9
-      addCylinder(layer, material, [Math.cos(angle) * radius, y, Math.sin(angle) * radius], pieceRadius, pieceRadius, 0.005, 14)
+      const pieceRadius = info.pieceRadius * 0.9 * (0.8 + random() * 0.4)
+      const pieceHeight = 0.005 * (0.7 + random() * 0.6)
+      addCylinder(layer, material, [Math.cos(angle) * radius, y, Math.sin(angle) * radius], pieceRadius, pieceRadius * (0.85 + random() * 0.3), pieceHeight, 14)
+        .rotation.set((random() - 0.5) * 0.3, random() * Math.PI * 2, (random() - 0.5) * 0.3)
     }
   }
   return layer
@@ -177,6 +179,7 @@ function addIngredientBin(parent, materials, position, ingredient) {
   const material = materials[info.material]
   const bin = new THREE.Group()
   bin.name = `bin-${ingredient}`
+  bin.userData.ingredient = ingredient
   bin.position.set(...position)
   parent.add(bin)
   addBox(bin, materials.steel, [0, 0.005, 0], [0.34, 0.01, 0.3])
@@ -189,7 +192,10 @@ function addIngredientBin(parent, materials, position, ingredient) {
     for (let index = 0; index < 14; index++) {
       const x = (random() - 0.5) * 0.26
       const z = (random() - 0.5) * 0.22
-      addCylinder(bin, material, [x, 0.094, z], info.pieceRadius, info.pieceRadius, 0.006, 14).rotation.set((random() - 0.5) * 0.5, 0, (random() - 0.5) * 0.5)
+      const pieceRadius = info.pieceRadius * (0.8 + random() * 0.4)
+      const pieceHeight = 0.006 * (0.7 + random() * 0.6)
+      addCylinder(bin, material, [x, 0.09 + pieceHeight / 2, z], pieceRadius, pieceRadius * (0.85 + random() * 0.3), pieceHeight, 14)
+        .rotation.set((random() - 0.5) * 0.5, random() * Math.PI * 2, (random() - 0.5) * 0.5)
     }
   } else {
     addBox(bin, material, [0, 0.05, 0], [0.31, 0.09, 0.27])
@@ -218,7 +224,17 @@ export function solveArmPose({ shoulderHeight, upperArm, forearm, tool }, reach,
   const shoulder = Math.PI / 2 - elevation
   const elbowZ = upperArm * Math.cos(elevation)
   const elbowY = upperArm * Math.sin(elevation)
-  const forearmAngle = Math.atan2(wristZ - elbowZ, wristY - elbowY)
+  let forearmAngle = Math.atan2(wristZ - elbowZ, wristY - elbowY)
+  // O atan2 devolve valores em (-π, π]: quando o antebraço aponta para baixo e ligeiramente para trás (pulso
+  // atrás do cotovelo, p. ex. ao descer ao recipiente), o ângulo saltava de ~+π para ~-π. A pose final era a
+  // mesma, mas as animações interpolam os ângulos e o braço dava uma volta inteira por cima. Mantém-se o
+  // ângulo contínuo no intervalo (-π/2, 3π/2].
+
+  // atan2 returns values in (-π, π]: when the forearm points down and slightly backward (wrist behind the
+  // elbow, e.g. when reaching down into the bin), the angle jumped from ~+π to ~-π. The final pose was the
+  // same, but the animations interpolate the angles and the arm swung a full turn over the top. The angle
+  // is kept continuous in (-π/2, 3π/2].
+  if (forearmAngle <= -Math.PI / 2) forearmAngle += Math.PI * 2
   return { shoulder, elbow: forearmAngle - shoulder, wrist: Math.PI - forearmAngle }
 }
 
@@ -228,6 +244,7 @@ export function solveArmPose({ shoulderHeight, upperArm, forearm, tool }, reach,
 function addRobotArm(parent, materials, definition, dimensions, baseHeight) {
   const arm = new THREE.Group()
   arm.name = definition.id
+  arm.userData.ingredient = definition.ingredient
   arm.position.set(definition.x, baseHeight, definition.z)
   parent.add(arm)
   const white = materials.robotWhite

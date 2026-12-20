@@ -1,3 +1,5 @@
+import { INGREDIENT_LABELS } from './special_order.js'
+
 export function mountPizzaReadyNotice(sceneShell) {
   const notice = document.createElement('div')
   notice.className = 'pizza-ready-notice'
@@ -19,9 +21,11 @@ export function mountPizzaReadyNotice(sceneShell) {
 
   return {
     show(order) {
-      message.textContent = order.special
-        ? 'Your special pizza is ready!'
-        : `Order #${order.id} is ready!`
+      const toppings = order.ingredients.length
+        ? order.ingredients.map((ingredient) => INGREDIENT_LABELS[ingredient] ?? ingredient).join(', ')
+        : 'no toppings'
+      const type = order.special ? 'The Special order' : `The pizza order #${order.id}`
+      message.textContent = `${type} (${order.size}: ${toppings}) is ready!`
       notice.hidden = false
       notice.classList.add('is-visible')
 

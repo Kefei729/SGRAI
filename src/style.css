@@ -291,7 +291,8 @@ a {
   transform: translate(-50%, -50%) rotate(90deg) scaleX(0);
 }
 
-.legend--collapsed .legend-toggle-icon::after {
+.legend--collapsed .legend-toggle-icon::after,
+.order-queue--collapsed .legend-toggle-icon::after {
   transform: translate(-50%, -50%) rotate(90deg) scaleX(1);
 }
 
@@ -380,11 +381,9 @@ a {
 .order-queue {
   position: absolute;
   z-index: 2;
-  top: 96px;
-  left: 5.2%;
+  top: 15px;
+  right: calc(5.2% + 230px + 16px);
   width: min(300px, calc(100vw - 32px));
-  max-height: min(42vh, 360px);
-  overflow: auto;
   padding: 14px 16px;
   border: 1px solid rgba(66, 62, 53, 0.13);
   background: rgba(248, 246, 240, 0.9);
@@ -392,11 +391,26 @@ a {
   backdrop-filter: blur(12px);
 }
 
+/* O título é também o botão que minimiza/expande o painel, como na legenda da linha de montagem. */
+
+/* The title is also the button that minimizes/expands the panel, like the assembly-line legend. */
 .order-queue__heading {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.order-queue__heading:focus-visible {
+  outline: 2px solid #bd4d37;
+  outline-offset: 4px;
 }
 
 .order-queue__heading h2 {
@@ -408,6 +422,7 @@ a {
 }
 
 #order-queue-count {
+  margin-left: auto;
   color: #858178;
   font-size: 9px;
 }
@@ -419,6 +434,14 @@ a {
   line-height: 1.5;
 }
 
+.order-queue__current--active {
+  display: inline-block;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #e3f5e1, #c9ecc4);
+  color: #35603a;
+}
+
 .order-queue__list {
   display: grid;
   gap: 6px;
@@ -427,6 +450,8 @@ a {
   color: #716e66;
   font-size: 9px;
   line-height: 1.45;
+  max-height: 100px;
+  overflow-y: auto;
 }
 
 .order-queue__list:empty {
@@ -449,6 +474,27 @@ a {
   border-radius: 3px;
   color: #514f48;
   font: inherit;
+}
+
+/* Tooltip that follows the cursor over a topping robot or its ingredient bin. */
+.hover-tooltip {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  left: 0;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: rgba(42, 37, 28, 0.88);
+  color: #f8f6f0;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 10px));
+}
+
+.hover-tooltip[hidden] {
+  display: none;
 }
 
 /* Ingredient selector for a custom pizza order. */
@@ -477,6 +523,46 @@ a {
   font-family: 'Playfair Display', Georgia, serif;
   font-size: 19px;
   font-weight: 500;
+}
+
+.special-order__sizes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-bottom: 9px;
+}
+
+.special-order__size {
+  min-height: 30px;
+  padding: 6px;
+  border: 1px solid rgba(66, 62, 53, 0.1);
+  border-radius: 8px;
+  background: rgba(66, 62, 53, 0.045);
+  color: #716e66;
+  font-size: 10px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.special-order__size:hover {
+  border-color: rgba(66, 62, 53, 0.25);
+}
+
+.special-order__size.is-selected {
+  border-color: rgba(54, 94, 148, 0.42);
+  background: rgba(54, 94, 148, 0.13);
+  color: #315783;
+}
+
+.special-order__size:disabled {
+  cursor: default;
+}
+
+.special-order__size:focus-visible {
+  outline: 2px solid #bd4d37;
+  outline-offset: 3px;
 }
 
 .special-order__ingredients {
@@ -540,7 +626,8 @@ a {
   margin-top: 12px;
   padding: 10px 12px;
   border: 0;
-  background: #bd4d37;
+  border-radius: 10px;
+  background: #3f7d4a;
   color: #fffaf0;
   font-size: 11px;
   font-weight: 600;
@@ -549,7 +636,7 @@ a {
 }
 
 .special-order__submit:hover {
-  background: #a83e2b;
+  background: #346a3e;
 }
 
 .special-order__submit.is-active {
@@ -853,7 +940,10 @@ a {
     top: 78px;
     left: 18px;
     width: min(300px, calc(100vw - 36px));
-    max-height: 30vh;
+  }
+
+  .order-queue__list {
+    max-height: 100px;
   }
 
   .special-order {
@@ -917,7 +1007,10 @@ a {
     top: 74px;
     left: 12px;
     width: min(280px, calc(100vw - 24px));
-    max-height: 26vh;
+  }
+
+  .order-queue__list {
+    max-height: 100px;
   }
 
   .legend-row {

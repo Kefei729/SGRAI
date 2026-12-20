@@ -1,7 +1,7 @@
 // Controlador da linha de montagem: fila FIFO e animações dos pedidos.
 // Assembly-line controller: FIFO order queue and order animations.
 import * as THREE from 'three'
-import { INGREDIENTS } from './assembly_line.js'
+import { INGREDIENTS, ingredientInfo, solveArmPose } from './assembly_line.js'
 import { OvenEffects, prepareBaking } from './oven_effect.js'
 
 // Tamanhos possíveis de pizza (ajustar aos que o projeto realmente tem).
@@ -71,6 +71,60 @@ function animateArm(line, arm, pose, duration) {
       shoulder: THREE.MathUtils.lerp(start.shoulder, pose.shoulder, progress),
       elbow: THREE.MathUtils.lerp(start.elbow, pose.elbow, progress),
       wrist: THREE.MathUtils.lerp(start.wrist, pose.wrist, progress),
+    })
+  }, easeInOut)
+}
+
+// Pose compacta usada só como passo intermédio ao rodar a torre: manter a forma ATUAL do braço durante a
+// guinada não chega, porque poses como "home" têm um alcance grande e o antebraço varreria um arco largo.
+// ATENÇÃO: o alcance não pode ser demasiado pequeno nem a ponta demasiado alta. Com alcance 0.15 e ponta a
+// tipHeight + 0.35, a cinemática inversa inclinava o ombro ~40° para TRÁS e o cotovelo ia parar ~0.44 m do
+// lado oposto ao alvo (o braço "aparecia" do lado esquerdo da base ao ir ao recipiente). Com alcance 0.42 e
+// ponta a tipHeight + 0.10, o ombro fica inclinado para a frente (5° a 11° nos robôs com garra), o cotovelo
+// fica sempre do lado do alvo e a ponta passa bem acima das paredes do recipiente.
+
+// Compact pose used only as an intermediate step while turning the turret: holding the arm's CURRENT shape
+// during the turn isn't enough, because poses like "home" have a large reach and the forearm would sweep a
+// wide arc. NOTE: the reach must not be too small nor the tip too high. With reach 0.15 and the tip at
+// tipHeight + 0.35, inverse kinematics tilted the shoulder ~40° BACKWARD and the elbow ended up ~0.44 m on the
+// side opposite the target (the arm "appeared" on the left of the base when going to the bin). With reach 0.42
+// and the tip at tipHeight + 0.10, the shoulder leans forward (5° to 11° on the gripper robots), the elbow
+// always stays on the target's side and the tip clears the bin walls.
+const RETRACTED_REACH = 0.42
+const RETRACTED_TIP_OFFSET = 0.1
+
+function retractedPose(arm) {
+  const dims = { ...arm.dimensions, tool: arm.toolLength }
+  return solveArmPose(dims, RETRACTED_REACH, arm.definition.tipHeight + RETRACTED_TIP_OFFSET)
+}
+
+// Para guinadas grandes (ex.: do tapete para o recipiente lateral): recolhe o braço para a pose compacta, roda
+// a torre já recolhida, e só depois estica/dobra para a pose final. Para guinadas pequenas o resultado visual é
+// o mesmo que um único animateArm, só que passando por um recolhimento breve.
+
+// For large yaw turns (e.g. from the belt to the side bin): retract the arm into the compact pose, rotate the
+// turret while retracted, and only then unfold into the final pose. For small yaw turns this looks the same as
+// a single animateArm call, just with a brief retraction first.
+function turnThenPose(line, arm, pose, turnDuration, poseDuration) {
+  const retract = retractedPose(arm)
+  const lifted = { yaw: arm.turret.rotation.y, shoulder: retract.shoulder, elbow: retract.elbow, wrist: retract.wrist }
+  const turned = { yaw: pose.yaw, shoulder: retract.shoulder, elbow: retract.elbow, wrist: retract.wrist }
+  return animateArm(line, arm, lifted, 70)
+    .then(() => animateArm(line, arm, turned, turnDuration))
+    .then(() => animateArm(line, arm, pose, poseDuration))
+}
+
+// Abre/fecha os dois dedos da garra (só os braços com `tool: "gripper"` têm `fingers`; para os outros, não faz nada).
+// Closes/opens the two gripper fingers (only arms with `tool: "gripper"` have `fingers`; a no-op for the others).
+function animateGripper(arm, closed, duration) {
+  if (!arm.fingers.length) return Promise.resolve()
+  const openGap = arm.gripperOpening / 2
+  const closedGap = openGap * 0.3
+  const starts = arm.fingers.map((finger) => finger.position.x)
+  const targets = arm.fingers.map((finger, index) => (index === 0 ? -1 : 1) * (closed ? closedGap : openGap))
+  return animate(duration, (progress) => {
+    arm.fingers.forEach((finger, index) => {
+      finger.position.x = THREE.MathUtils.lerp(starts[index], targets[index], progress)
     })
   }, easeInOut)
 }
@@ -203,7 +257,10 @@ export default class LineController {
     }
     this.ovenEffects?.setBaking(false)
     this.line.setCurrentOrderSpecial(false)
-    for (const arm of this.line.arms) this.line.applyPose(arm, arm.home)
+    for (const arm of this.line.arms) {
+      this.line.applyPose(arm, arm.home)
+      arm.fingers.forEach((finger, index) => { finger.position.x = (index === 0 ? -1 : 1) * arm.gripperOpening / 2 })
+    }
     while (this.line.crusts.children.length < this.crustCapacity) this.line.refillCrust()
   }
 
@@ -275,6 +332,13 @@ export default class LineController {
   }
 
   async #applyIngredient(arm) {
+    if (ingredientInfo(arm.ingredient).layer === 'pieces') await this.#applyWithGripper(arm)
+    else await this.#applyWithNozzle(arm)
+  }
+
+  // Molho e queijo: o bico doseador espalha uma camada contínua sobre a pizza.
+  // Sauce and cheese: the dispensing nozzle spreads a continuous layer over the pizza.
+  async #applyWithNozzle(arm) {
     const { definition, ingredient, home } = arm
     const tipHeight = definition.tipHeight
     const hoverPose = this.line.armPose(arm, this.pizza.position.x, this.line.beltZ, tipHeight + 0.16)
@@ -291,6 +355,48 @@ export default class LineController {
 
     await animateArm(this.line, arm, hoverPose, 180)
     await animateArm(this.line, arm, home, 280)
+  }
+
+  // Pepperoni, cogumelo, azeitona e manjericão: a garra vai buscar peças ao recipiente e larga-as
+  // sobre a pizza em pequenos lotes, em vez de fazer aparecer a camada toda de uma vez.
+
+  // Pepperoni, mushroom, olive and basil: the gripper fetches pieces from the bin and drops them
+  // onto the pizza in small batches, instead of making the whole layer appear at once.
+  async #applyWithGripper(arm) {
+    const { definition, ingredient, home } = arm
+    const bin = definition.ingredientBin
+    const tipHeight = definition.tipHeight
+    const binHoverPose = this.line.armPose(arm, bin.x, bin.z, 0.26)
+    const binPickPose = this.line.armPose(arm, bin.x, bin.z, 0.1)
+    const pizzaHoverPose = this.line.armPose(arm, this.pizza.position.x, this.line.beltZ, tipHeight + 0.16)
+    const pizzaPlacePose = this.line.armPose(arm, this.pizza.position.x, this.line.beltZ, tipHeight)
+
+    const layer = this.line.addLayer(this.pizza, ingredient)
+    layer.children.forEach((piece) => piece.scale.setScalar(0.01))
+
+    const batchCount = 2
+    const batchSize = Math.ceil(layer.children.length / batchCount)
+
+    await turnThenPose(this.line, arm, binHoverPose, 190, 190)
+    for (let batch = 0; batch < batchCount; batch++) {
+      const pieces = layer.children.slice(batch * batchSize, (batch + 1) * batchSize)
+      if (!pieces.length) break
+
+      await animateArm(this.line, arm, binPickPose, 165)
+      await animateGripper(arm, true, 150)
+      await animateArm(this.line, arm, binHoverPose, 165)
+      await turnThenPose(this.line, arm, pizzaHoverPose, 165, 165)
+      await animateArm(this.line, arm, pizzaPlacePose, 165)
+      await Promise.all([
+        animateGripper(arm, false, 165),
+        animate(190, (progress) => {
+          pieces.forEach((piece) => piece.scale.setScalar(THREE.MathUtils.lerp(0.01, 1, progress)))
+        }, easeOut),
+      ])
+      await animateArm(this.line, arm, pizzaHoverPose, 165)
+      if (batch < batchCount - 1) await turnThenPose(this.line, arm, binHoverPose, 165, 165)
+    }
+    await animateArm(this.line, arm, home, 380)
   }
 
   async #movePizzaTo(x) {
